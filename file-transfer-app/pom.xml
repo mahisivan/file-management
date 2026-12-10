@@ -57,11 +57,6 @@
 			<groupId>com.mahesh.frameworks.if.utility</groupId>
 			<artifactId>utility-framework</artifactId>
 			<version>${utility-framework.version}</version>
-		</dependency>
-		<dependency>
-    		<groupId>org.apache.ftpserver</groupId>
-    		<artifactId>ftpserver-core</artifactId>
-    		<version>1.2.1</version>
-		</dependency>
+		</dependency>		
 	</dependencies>
 </project>
