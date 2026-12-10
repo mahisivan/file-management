@@ -1,131 +1,73 @@
 package com.mahesh.camel.ftp.processor;
 
-import java.io.File;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.stream.Stream;
 
 import org.apache.camel.Exchange;
 import org.apache.camel.Processor;
 import org.springframework.stereotype.Component;
 
-import com.mahesh.camel.ftp.enums.FtpProtocol;
+import com.mahesh.camel.ftp.enums.FtpActionEnum;
+import com.mahesh.camel.ftp.util.FtpServiceUtil;
+import com.mahesh.camel.ftp.util.MessageUtil;
 import com.mahesh.camel.ftp.vo.FileTransferVO;
 import com.mahesh.cf.customexeception.AppBaseExceptionLogger;
 
 @Component
 public class FileTransferProcessor implements Processor {
 
+	public static final String TRANSFER_ACTION_HEADER = "TransferAction";
+
+	public static final String TRANSFER_END_POINT = "TransferEndPoint";
+
+	public static final String LOCAL_END_POINT = "LocalEndPoint";
+
+	@Override
 	public void process(Exchange exchange) throws Exception {
-		FileTransferVO request = exchange.getIn().getBody(FileTransferVO.class);
-		if (request == null) {
-			throw new IllegalArgumentException("A file transfer request is required");
+
+		String message;
+		FileTransferVO ftpRequestVO = exchange.getIn().getBody(FileTransferVO.class);
+		if (ftpRequestVO == null) {
+			message = MessageUtil.getMessage("INVALID_FTP_REQUEST");
+			throw new IllegalArgumentException(message);
 		}
 
-		String action = required(request.getAction(), "Action").toLowerCase(Locale.ROOT);
-		if (!action.equals("upload") && !action.equals("download")) {
-			throw new IllegalArgumentException("Action must be 'upload' or 'download'");
-		}
-		if (request.getProtocol() == null) {
-			throw new IllegalArgumentException("Protocol must be FTP or SFTP");
+		if (ftpRequestVO.getAction() == null) {
+			message = MessageUtil.getMessage("INVALID_ACTION");
+			throw new IllegalArgumentException(message);
 		}
 
-		String host = required(request.getServerId(), "ServerId");
-		if (!host.matches("[A-Za-z0-9.-]+")) {
-			throw new IllegalArgumentException("ServerId must be a hostname or IPv4 address");
-		}
-		Integer port = request.getPort();
-		if (port == null || port < 1 || port > 65535) {
-			throw new IllegalArgumentException("Port must be between 1 and 65535");
-		}
-		String username = required(request.getUsername(), "Username");
-		String password = required(request.getPassword(), "Password");
-
-		String remoteDirectory = required(
-				action.equals("upload") ? request.getDestinationDirectoryPath() : request.getSourceDirectoryPath(),
-				action.equals("upload") ? "DestinationDirectoryPath" : "SourceDirectoryPath");
-		String protocol = request.getProtocol() == FtpProtocol.SFTP ? "sftp" : "ftp";
-		String remoteEndpoint = protocol + "://" + host + ":" + port + "/"
-				+ encodeRemotePath(remoteDirectory)
-				+ "?username=" + encodeQueryValue(username)
-				+ "&password=" + encodeQueryValue(password)
-				+ "&binary=true&disconnect=true";
-
-		exchange.getIn().setHeader("transferAction", action);
-		if (action.equals("upload")) {
-			Path sourceDirectory = Paths.get(required(request.getSourceDirectoryPath(), "SourceDirectoryPath"));
-			if (!Files.isDirectory(sourceDirectory)) {
-				throw new IllegalArgumentException("SourceDirectoryPath must be an existing local directory");
-			}
-			exchange.getIn().setBody(filesToUpload(sourceDirectory, request.getFileName()));
-			exchange.getIn().setHeader("transferEndpoint", remoteEndpoint);
-			return;
+		if (ftpRequestVO.getProtocol() == null) {
+			message = MessageUtil.getMessage("INVALID_PROTOCOL");
+			throw new IllegalArgumentException(message);
 		}
 
-		String fileName = validateFileName(request.getFileName());
-		Path destinationDirectory = Paths.get(
-				required(request.getDestinationDirectoryPath(), "DestinationDirectoryPath")).toAbsolutePath();
-		Files.createDirectories(destinationDirectory);
+		if (ftpRequestVO.getPort() == null || ftpRequestVO.getPort() < 1 || ftpRequestVO.getPort() > 65535) {
+			message = MessageUtil.getMessage("INVALID_SERVER_PORT");
+			throw new IllegalArgumentException(message);
+		}
+		AppBaseExceptionLogger.printInfoMessage("Action", ftpRequestVO.getAction());
+		AppBaseExceptionLogger.printInfoMessage("Protocol", ftpRequestVO.getProtocol());
+		AppBaseExceptionLogger.printInfoMessage("Port", ftpRequestVO.getPort());
 
-		exchange.getIn().setHeader("transferEndpoint",
-				remoteEndpoint + "&fileName=" + encodeQueryValue(fileName));
-		exchange.getIn().setHeader("localEndpoint",
-				destinationDirectory.toUri().toString() + "?fileName=" + encodeQueryValue(fileName));
-	}
+		String hostName = FtpServiceUtil.requiredField(ftpRequestVO.getServerId(), "INVALID_SERVER_ID");
+		if (!hostName.matches("(?i)^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")) {
+			throw new IllegalArgumentException("INVALID_SERVER_ID");
+		}
+		String userName = FtpServiceUtil.requiredField(ftpRequestVO.getUserName(), "INVALID_USERNAME");
+		String password = FtpServiceUtil.requiredField(ftpRequestVO.getPassword(), "INVALID_PASSWORD");
+		AppBaseExceptionLogger.printInfoMessage("ServerId", hostName);
+		AppBaseExceptionLogger.printInfoMessage("UserName", userName);
 
-	private List<File> filesToUpload(Path directory, String fileName) throws Exception {
-		List<File> files = new ArrayList<>();
-		if (fileName != null && !fileName.trim().isEmpty()) {
-			Path file = directory.resolve(validateFileName(fileName));
-			if (!Files.isRegularFile(file)) {
-				throw new IllegalArgumentException("FileName does not identify a file in SourceDirectoryPath");
-			}
-			files.add(file.toFile());
+		String remoteEndpoint = FtpServiceUtil.buildRemoteEndPoint(ftpRequestVO);
+		exchange.getIn().setHeader(TRANSFER_ACTION_HEADER, ftpRequestVO.getAction().name().toLowerCase());
+		if(FtpActionEnum.UPLOAD == ftpRequestVO.getAction()) {
+			exchange.getIn().setBody(FtpServiceUtil.filesToUpload(Path.of(ftpRequestVO.getSourceDirectoryPath()), ftpRequestVO.getFileName()));
 		} else {
-			try (Stream<Path> paths = Files.list(directory)) {
-				paths.filter(Files::isRegularFile).map(Path::toFile).forEach(files::add);
-			}
+			exchange.getIn().setHeader(LOCAL_END_POINT,
+					FtpServiceUtil.buildLocalDownloadEndPoint(ftpRequestVO.getDestinationDirectoryPath()));
+			exchange.getIn().setHeader(Exchange.FILE_NAME, ftpRequestVO.getFileName());
 		}
-		if (files.isEmpty()) {
-			throw new IllegalArgumentException("No files were found in SourceDirectoryPath");
-		}
-		return files;
-	}
-
-	private String validateFileName(String fileName) {
-		String value = required(fileName, "FileName");
-		if (value.equals(".") || value.equals("..") || value.contains("/") || value.contains("\\")) {
-			throw new IllegalArgumentException("FileName must be a file name, not a path");
-		}
-		return value;
-	}
-
-	private String encodeRemotePath(String directory) {
-		String normalized = directory.replace('\\', '/');
-		while (normalized.startsWith("/")) {
-			normalized = normalized.substring(1);
-		}
-		String[] segments = normalized.split("/", -1);
-		for (int i = 0; i < segments.length; i++) {
-			segments[i] = encodeQueryValue(segments[i]);
-		}
-		return String.join("/", segments);
-	}
-
-	private String encodeQueryValue(String value) {
-		return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
-	}
-
-	private String required(String value, String fieldName) {
-		if (value == null || value.trim().isEmpty()) {
-			throw new IllegalArgumentException(fieldName + " is required");
-		}
-		return value.trim();
+		exchange.getIn().setHeader(TRANSFER_END_POINT, remoteEndpoint);
+		return;
 	}
 }
