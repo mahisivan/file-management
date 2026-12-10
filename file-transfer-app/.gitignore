@@ -1,0 +1,9 @@
+.classpath
+.vscode
+.project
+.settings
+.factorypath
+target
+application.log
+
+
