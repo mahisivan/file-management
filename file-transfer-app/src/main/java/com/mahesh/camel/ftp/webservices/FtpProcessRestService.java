@@ -14,8 +14,12 @@ import com.mahesh.camel.ftp.vo.FileTransferVO;
 import com.mahesh.cf.customexeception.AppBaseExceptionLogger;
 import com.mahesh.fna.app.vo.MasterDataVO;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping("/api/ftpProcessRestServiceAPI")
+@Tag(name="FtpProcessRest-API", description = "Service to perform FTP operations using FTP/SFTP protocols")
 public class FtpProcessRestService {
 
 	@Autowired
@@ -25,6 +29,7 @@ public class FtpProcessRestService {
 	 * Backward-compatible upload endpoint.
 	 */
 	@PostMapping(value = "/uploadFile",  consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(description = "Service to peform file upload")
 	public MasterDataVO uploadFile(@RequestBody FileTransferVO fileTransferVO) {
 		fileTransferVO.setAction(FtpActionEnum.UPLOAD);
 		return performFtpOperation(fileTransferVO);
@@ -34,6 +39,7 @@ public class FtpProcessRestService {
 	 * Backward-compatible download endpoint.
 	 */
 	@PostMapping(value = "/downloadFile",  consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(description = "Service to peform file download")
 	public MasterDataVO downloadFile(@RequestBody FileTransferVO fileTransferVO) {
 		fileTransferVO.setAction(FtpActionEnum.DOWNLOAD);
 		return performFtpOperation(fileTransferVO);

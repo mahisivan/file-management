@@ -83,9 +83,7 @@ public class FtpServiceUtil {
 			Files.createDirectories(destinationDirectory);
 			return destinationDirectory.toUri().toString();
 		} catch (Exception exception) {
-			throw new IllegalArgumentException(
-					"DestinationDirectoryPath could not be created: " + requiredDirectory,
-					exception);
+			throw new IllegalArgumentException("DestinationDirectoryPath could not be created: " + requiredDirectory, exception);
 		}
 	}
 
