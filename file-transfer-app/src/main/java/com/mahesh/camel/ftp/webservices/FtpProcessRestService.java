@@ -1,20 +1,22 @@
-package com.mahesh.camel.ftp.controller;
+package com.mahesh.camel.ftp.webservices;
 
 import org.apache.camel.ProducerTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mahesh.camel.ftp.enums.FtpActionEnum;
+import com.mahesh.camel.ftp.util.MessageUtil;
 import com.mahesh.camel.ftp.vo.FileTransferVO;
 import com.mahesh.cf.customexeception.AppBaseExceptionLogger;
 import com.mahesh.fna.app.vo.MasterDataVO;
 
-@RequestMapping("/api/ftpRestService")
 @RestController
-public class FileTransferRestController {
+@RequestMapping("/api/ftpProcessRestServiceAPI")
+public class FtpProcessRestService {
 
 	@Autowired
 	private ProducerTemplate producerTemplate;
@@ -22,7 +24,7 @@ public class FileTransferRestController {
 	/**
 	 * Backward-compatible upload endpoint.
 	 */
-	@PostMapping(value = "/upload")
+	@PostMapping(value = "/uploadFile",  consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public MasterDataVO uploadFile(@RequestBody FileTransferVO fileTransferVO) {
 		fileTransferVO.setAction(FtpActionEnum.UPLOAD);
 		return performFtpOperation(fileTransferVO);
@@ -31,7 +33,7 @@ public class FileTransferRestController {
 	/**
 	 * Backward-compatible download endpoint.
 	 */
-	@PostMapping(value = "/download")
+	@PostMapping(value = "/downloadFile",  consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public MasterDataVO downloadFile(@RequestBody FileTransferVO fileTransferVO) {
 		fileTransferVO.setAction(FtpActionEnum.DOWNLOAD);
 		return performFtpOperation(fileTransferVO);
@@ -44,25 +46,16 @@ public class FileTransferRestController {
 		AppBaseExceptionLogger.printInfoMessage("transferFile", fileTransferVO.getAction());
 		MasterDataVO dataVO = new MasterDataVO();
 		try {
-			producerTemplate.requestBody("direct:fileTransferAction", fileTransferVO);
+			producerTemplate.requestBody("direct:fileTransfer_Action", fileTransferVO);
 			dataVO.setMasterKey(null);
 			dataVO.setMasterValue("Success");
-		} catch (Exception exception) {
-			Throwable rootCause = getRootCause(exception);
-			dataVO.setMasterKey(exception.getClass().getSimpleName());
+		} catch (Exception ex) {
+			Throwable rootCause = MessageUtil.getRootCause(ex);
+			dataVO.setMasterKey(ex.getClass().getSimpleName());
 			dataVO.setMasterValue(rootCause.getMessage() != null
 					? rootCause.getMessage()
 					: rootCause.getClass().getSimpleName());
 		}
 		return dataVO;
 	}
-
-	private Throwable getRootCause(Throwable exception) {
-		Throwable rootCause = exception;
-		while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
-			rootCause = rootCause.getCause();
-		}
-		return rootCause;
-	}
-
 }

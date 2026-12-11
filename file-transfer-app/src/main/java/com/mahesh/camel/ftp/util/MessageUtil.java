@@ -19,4 +19,12 @@ public class MessageUtil implements MessageSourceAware {
     public static String getMessage(String key) {
         return messageSource.getMessage(key, null, Locale.getDefault());
     }
+    
+    public static Throwable getRootCause(Throwable exception) {
+		Throwable rootCause = exception;
+		while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
+			rootCause = rootCause.getCause();
+		}
+		return rootCause;
+	}
 }

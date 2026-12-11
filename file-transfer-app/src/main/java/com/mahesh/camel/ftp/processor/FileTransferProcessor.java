@@ -15,7 +15,7 @@ import com.mahesh.cf.customexeception.AppBaseExceptionLogger;
 @Component
 public class FileTransferProcessor implements Processor {
 
-	public static final String TRANSFER_ACTION_HEADER = "TransferAction";
+	public static final String TRANSFER_ACTION_HEADER = "Transfer_Action";
 
 	public static final String TRANSFER_END_POINT = "TransferEndPoint";
 

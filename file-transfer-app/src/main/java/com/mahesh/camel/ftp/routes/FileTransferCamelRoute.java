@@ -18,7 +18,10 @@ public class FileTransferCamelRoute extends RouteBuilder {
 	public void configure() throws Exception {
 
 		String headerTransferEndpoint = "${header." + FileTransferProcessor.TRANSFER_END_POINT + "}";
-		from("direct:fileTransferAction").process(processor).choice()
+		String localTransferEndpoint = "${header." + FileTransferProcessor.LOCAL_END_POINT + "}";
+		
+		
+		from("direct:fileTransfer_Action").process(processor).choice()
 				// UPLOAD
 				.when(header(FileTransferProcessor.TRANSFER_ACTION_HEADER).isEqualTo("upload")).split(body())
 				.streaming().setHeader(Exchange.FILE_NAME, simple("${body.name}")).toD(headerTransferEndpoint)
@@ -40,6 +43,6 @@ public class FileTransferCamelRoute extends RouteBuilder {
 					if (exchange.getMessage().getBody() == null) {
 						throw new IllegalStateException("File was not found on the FTP server");
 					}
-				}).toD("${header.LocalEndPoint}").end();
+				}).toD(localTransferEndpoint).end();
 	}
 }

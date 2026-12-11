@@ -9,6 +9,7 @@ public class FileTransferApp {
 
 	public static void main(String[] args) throws Exception {
 		// Old Code : SpringApplication.run(DmApplication.class, args);
+		System.setProperty("jdk.xml.enableExtensionFunctions","true");
 		SpringApplicationBuilder builder = new SpringApplicationBuilder(FileTransferApp.class);
 		builder.headless(false);
 		ConfigurableApplicationContext context = builder.run(args);
